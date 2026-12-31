@@ -5,7 +5,7 @@ import * as moment from 'moment-timezone'
 import { AwsS3Service } from 'src/aws-s3/aws-s3.service'
 import { EmployeesService } from 'src/modules/employees/employees.service'
 import { Repository } from 'typeorm'
-import { v5 as uuidv5 } from 'uuid'
+import { v4 as uuidv4, v5 as uuidv5 } from 'uuid'
 import { CustomLogger } from 'src/modules/common/logger/custom-logger.service'
 
 import { CreateMovementDto } from './dto/create-movement.dto'
@@ -58,7 +58,7 @@ export class MovementsService {
 				)
 
 				this.checkDirectory()
-				const path = this.saveImageDirectory(createMovementDto, image)
+				const path = this.saveImageDirectory(createMovementDto, image, uuidv4())
 				createMovementDto.image = path
 
 				const movement = this.movementRepository.create(createMovementDto)
@@ -138,7 +138,11 @@ export class MovementsService {
 		if (existing) return existing
 
 		this.checkDirectory()
-		createMovementDto.image = this.saveImageDirectory(createMovementDto, image)
+		createMovementDto.image = this.saveImageDirectory(
+			createMovementDto,
+			image,
+			uuid
+		)
 
 		const movement = this.movementRepository.create({
 			...createMovementDto,
@@ -404,15 +408,17 @@ export class MovementsService {
 
 	private saveImageDirectory(
 		createMovementDto: CreateMovementDto,
-		image: Express.Multer.File
+		image: Express.Multer.File,
+		id: string
 	) {
+		// O id evita que dois pontos no mesmo minuto gravem a mesma foto.
 		const path = `assets/photos_taken/${
 			createMovementDto.employeePis
 		}-${moment()
 			.tz(createMovementDto.region)
 			.format('YYYY-MM-DD HH:mm')
 			.replace(':', '')
-			.replace(' ', '')}.png`
+			.replace(' ', '')}-${id}.png`
 
 		fs.writeFileSync(path, image.buffer, 'base64')
 

@@ -73,6 +73,27 @@ describe('MovementsService - offline movements', () => {
 		expect(new Set(movements.map(({ uuid }) => uuid)).size).toBe(3)
 	})
 
+	it('saves a separate photo for movements received in the same minute', async () => {
+		jest.useFakeTimers({ now: new Date('2026-01-10T12:00:00Z') })
+
+		try {
+			const first = await send('2026-01-10 08:00:00')
+			const second = await send('2026-01-10 12:00:00')
+
+			expect(first.image).toBe(
+				`assets/photos_taken/pis-123-2026-01-100900-${first.uuid}.png`
+			)
+			expect(second.image).not.toBe(first.image)
+
+			const savedPaths = (fs.writeFileSync as jest.Mock).mock.calls.map(
+				([path]) => path
+			)
+			expect(savedPaths).toEqual([first.image, second.image])
+		} finally {
+			jest.useRealTimers()
+		}
+	})
+
 	it('returns the stored movement without saving the photo again', async () => {
 		const stored = { uuid: 'stored' }
 		repository.findOneBy.mockResolvedValue(stored)
