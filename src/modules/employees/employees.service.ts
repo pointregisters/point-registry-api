@@ -369,7 +369,8 @@ export class EmployeesService {
 			],
 			relations: {
 				company: true
-			}
+			},
+			take: 20
 		})
 
 		this.logger.debug(`Found ${employees.length} employees`)

@@ -48,10 +48,11 @@ export class AssetsController {
 		try {
 			const photosPath = join(this.assetsPath, 'photos_taken')
 			const files = readdirSync(photosPath)
+			const limitedFiles = files.slice(0, 20)
 
 			return {
-				count: files.length,
-				photos: files.map((filename) => ({
+				count: limitedFiles.length,
+				photos: limitedFiles.map((filename) => ({
 					filename,
 					url: `/assets/photos_taken/${filename}`
 				}))

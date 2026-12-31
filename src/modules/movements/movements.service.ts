@@ -233,7 +233,8 @@ export class MovementsService {
 			],
 			relations: {
 				company: true
-			}
+			},
+			take: 20
 		})
 	}
 
