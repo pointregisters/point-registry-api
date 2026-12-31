@@ -39,11 +39,18 @@ export class EmployeesController {
 		private readonly authService: AuthService
 	) {}
 
+	// Pública: renova o token, e o hash do aparelho é a credencial.
+	@IsPublic()
 	@Post('/verify')
 	@ApiUnauthorizedResponse(DefaultUnauthorizedResponse)
 	@ApiForbiddenResponse(DefaultForbiddenResponse)
 	@ApiInternalServerErrorResponse(DefaultInternalServerErrorResponse)
 	async verify(@Body() body: { phoneUuid: string }) {
+		// Há cadastros ativos sem hash; um valor vazio nunca pode autenticar.
+		if (typeof body.phoneUuid !== 'string' || !body.phoneUuid.trim()) {
+			return { ready: false }
+		}
+
 		const employeeData = await this.employeesService.verify(body.phoneUuid)
 
 		// Se encontrou o employee e está autorizado, gere o token

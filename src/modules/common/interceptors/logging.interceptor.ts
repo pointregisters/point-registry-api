@@ -82,7 +82,8 @@ export class LoggingInterceptor implements NestInterceptor {
 			'token',
 			'authorization',
 			'cpf',
-			'pis'
+			'pis',
+			'phoneUuid'
 		]
 
 		sensitiveFields.forEach((field) => {

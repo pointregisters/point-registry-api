@@ -90,6 +90,8 @@ export class TabletsCompaniesController {
 		return await this.tabletsCompaniesService.remove(+id)
 	}
 
+	// Pública: renova o token, e o UUID do tablet é a credencial.
+	@IsPublic()
 	@Get('verify-tablet/:uuid')
 	@ApiUnauthorizedResponse(DefaultUnauthorizedResponse)
 	@ApiForbiddenResponse(DefaultForbiddenResponse)
