@@ -63,6 +63,13 @@ export class AppController {
 	}
 
 	@IsPublic()
+	@Get('/health/db')
+	async getDatabaseHealth(): Promise<any> {
+		// Verify database connectivity
+		return await this.appService.checkDatabaseReadiness()
+	}
+
+	@IsPublic()
 	@Get('/health/live')
 	getLiveness(): any {
 		// Para Kubernetes - verificação mais simples
