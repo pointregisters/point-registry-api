@@ -18,7 +18,7 @@ import * as Joi from '@hapi/joi'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { APP_GUARD } from '@nestjs/core'
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard'
+import { AUTH_GUARD_MODES, JwtAuthGuard } from './auth/guards/jwt-auth.guard'
 import { LoggerModule } from './modules/common/logger/logger.module'
 import { AssetsModule } from './modules/assets/assets.module'
 
@@ -42,7 +42,10 @@ const packageJson = JSON.parse(
 				DB_PORT: Joi.number().required(),
 				DB_USER: Joi.string().required(),
 				DB_PASSWORD: Joi.string().required(),
-				DB_DATABASE: Joi.string().required()
+				DB_DATABASE: Joi.string().required(),
+				AUTH_GUARD_MODE: Joi.string()
+					.valid(...AUTH_GUARD_MODES)
+					.default('off')
 			})
 		}),
 		forwardRef(() => AuthModule),

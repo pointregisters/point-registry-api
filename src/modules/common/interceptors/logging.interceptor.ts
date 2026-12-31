@@ -41,14 +41,11 @@ export class LoggingInterceptor implements NestInterceptor {
 						)
 					}
 
-					const responseSize = JSON.stringify(data)?.length || 0
-
 					this.logger.http(
 						`Response: ${method} ${url} - Status: ${response.statusCode}`,
 						{
 							delay: `${delay}ms`,
-							statusCode: response.statusCode,
-							responseSize: `${responseSize} bytes`
+							statusCode: response.statusCode
 						}
 					)
 				},
@@ -85,7 +82,8 @@ export class LoggingInterceptor implements NestInterceptor {
 			'token',
 			'authorization',
 			'cpf',
-			'pis'
+			'pis',
+			'phoneUuid'
 		]
 
 		sensitiveFields.forEach((field) => {

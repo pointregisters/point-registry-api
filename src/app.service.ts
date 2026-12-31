@@ -1,10 +1,43 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { InjectDataSource } from '@nestjs/typeorm'
+import { DataSource } from 'typeorm'
 import { IsPublic } from './auth/decorators/is-public.decorator'
 
 @Injectable()
 export class AppService {
-	constructor(private readonly configService: ConfigService) {}
+	constructor(
+		private readonly configService: ConfigService,
+		@InjectDataSource() private readonly dataSource: DataSource
+	) {}
+
+	async checkDatabaseReadiness(): Promise<{
+		status: string
+		database: string
+		dbLatencyMs: number
+		timestamp: string
+		message: string
+	}> {
+		const start = Date.now()
+		try {
+			await this.dataSource.query('SELECT 1')
+			return {
+				status: 'ready',
+				database: 'connected',
+				dbLatencyMs: Date.now() - start,
+				timestamp: new Date().toISOString(),
+				message: 'Application and database are ready to receive traffic'
+			}
+		} catch (error) {
+			throw new ServiceUnavailableException({
+				status: 'not_ready',
+				database: 'disconnected',
+				dbLatencyMs: Date.now() - start,
+				timestamp: new Date().toISOString(),
+				message: 'Database connection failed'
+			})
+		}
+	}
 
 	@IsPublic()
 	getHTMLWelcome(): string {

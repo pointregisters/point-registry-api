@@ -179,37 +179,8 @@ export class EmployeesService {
 						processingTime: `${processingTime}ms`
 					})
 
-					const {
-						id,
-						name,
-						email,
-						company,
-						pis,
-						registration,
-						pontoCelular,
-						pontoQrcode,
-						pontoBiometria,
-						pontoMatricula,
-						phoneUuid,
-						phoneStatus
-					} = employeeWithPhoneStatus
-
-					return {
-						status: 'EXISTS',
-						id,
-						name,
-						email,
-						pis,
-						registration,
-						pontoCelular,
-						pontoQrcode,
-						pontoBiometria,
-						pontoMatricula,
-						phoneUuid,
-						phoneStatus,
-						regionDescription: region.description,
-						company
-					}
+					// O aparelho não confere: não devolver dados, hash nem id (gera token).
+					return { status: 'EXISTS' }
 				} else {
 					this.logger.warn('Employee not found in system', {
 						cpf,
@@ -369,7 +340,8 @@ export class EmployeesService {
 			],
 			relations: {
 				company: true
-			}
+			},
+			take: 20
 		})
 
 		this.logger.debug(`Found ${employees.length} employees`)
