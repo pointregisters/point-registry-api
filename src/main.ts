@@ -29,17 +29,23 @@ async function bootstrap() {
 		})
 	)
 
-	const config = new DocumentBuilder()
-		.addSecurity('bearer', {
-			type: 'http',
-			scheme: 'bearer'
-		})
-		.setTitle('Point Registry API')
-		.setDescription('Point Registry API')
-		.setVersion('1.1.2')
-		.build()
-	const document = SwaggerModule.createDocument(app, config)
-	SwaggerModule.setup('docs', app, document)
+	if (
+		process.env.ENABLE_SWAGGER === 'true' &&
+		process.env.NODE_ENV &&
+		process.env.NODE_ENV !== 'production'
+	) {
+		const config = new DocumentBuilder()
+			.addSecurity('bearer', {
+				type: 'http',
+				scheme: 'bearer'
+			})
+			.setTitle('Point Registry API')
+			.setDescription('Point Registry API')
+			.setVersion('1.1.2')
+			.build()
+		const document = SwaggerModule.createDocument(app, config)
+		SwaggerModule.setup('docs', app, document)
+	}
 
 	app.enableCors()
 
