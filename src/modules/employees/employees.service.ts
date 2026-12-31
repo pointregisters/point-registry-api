@@ -266,7 +266,10 @@ export class EmployeesService {
 			const processingTime = Date.now() - startTime
 
 			this.logger.error(
-				`Error verifying employee - PhoneUUID: ${phoneUuid.substring(0, 10)}... - ${error.message}`,
+				`Error verifying employee - PhoneUUID: ${phoneUuid.substring(
+					0,
+					10
+				)}... - ${error.message}`,
 				error.stack,
 				'EmployeesService'
 			)
@@ -377,23 +380,10 @@ export class EmployeesService {
 			`Finding employee by registration: ${registration}, company: ${companyId}`
 		)
 
-		const employee = await this.employeeRepository
-			.createQueryBuilder('employee')
-			.select([
-				'employee.id as id',
-				'employee.image as image',
-				'employee.pis as pis',
-				'employee.name as name',
-				'employee.registration as registration',
-				'employee.company as company',
-				'employee.contract as contract',
-				'employee.phoneUuid as phoneUuid',
-				'employee.phoneStatus as phoneStatus',
-				'employee.status as status'
-			])
-			.where('employee.registration = :registration', { registration })
-			.andWhere('employee.company = :companyId', { companyId })
-			.getRawOne()
+		const employee = await this.findByRegistrationAndCompany(
+			registration,
+			companyId
+		)
 
 		if (!employee) {
 			this.logger.warn(
@@ -409,6 +399,47 @@ export class EmployeesService {
 		)
 
 		return employee
+	}
+
+	async findByRegistrationAndCompany(
+		registration: string,
+		companyId: number
+	): Promise<Employee | undefined> {
+		return await this.registrationQuery(registration)
+			.andWhere('employee.company = :companyId', { companyId })
+			.getRawOne()
+	}
+
+	async findByRegistrationAndPis(
+		registration: string,
+		pis: string
+	): Promise<Employee | undefined> {
+		if (!pis) return undefined
+
+		const employees = await this.registrationQuery(registration)
+			.andWhere('employee.pis = :pis', { pis })
+			.limit(2)
+			.getRawMany()
+
+		return employees.length === 1 ? employees[0] : undefined
+	}
+
+	private registrationQuery(registration: string) {
+		return this.employeeRepository
+			.createQueryBuilder('employee')
+			.select([
+				'employee.id as id',
+				'employee.image as image',
+				'employee.pis as pis',
+				'employee.name as name',
+				'employee.registration as registration',
+				'employee.company as company',
+				'employee.contract as contract',
+				'employee.phoneUuid as phoneUuid',
+				'employee.phoneStatus as phoneStatus',
+				'employee.status as status'
+			])
+			.where('employee.registration = :registration', { registration })
 	}
 
 	async findEmployeesByCompanyId(companyId: number): Promise<Employee[]> {

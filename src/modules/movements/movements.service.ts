@@ -4,6 +4,7 @@ import * as fs from 'fs'
 import * as moment from 'moment-timezone'
 import { AwsS3Service } from 'src/aws-s3/aws-s3.service'
 import { EmployeesService } from 'src/modules/employees/employees.service'
+import { Employee } from 'src/modules/employees/entities/employee.entity'
 import { Repository } from 'typeorm'
 import { v4 as uuidv4, v5 as uuidv5 } from 'uuid'
 import { CustomLogger } from 'src/modules/common/logger/custom-logger.service'
@@ -118,10 +119,19 @@ export class MovementsService {
 		image: Express.Multer.File,
 		registration: string
 	): Promise<Movement> {
-		createMovementDto.employeePis = await this.getForRegistration(
+		const employee = await this.getForRegistration(
 			registration,
-			createMovementDto.company
+			createMovementDto.company,
+			createMovementDto.employeePis
 		)
+
+		createMovementDto.employeePis = employee.pis
+		createMovementDto.company = employee.company
+
+		// Alguns tablets enviam "undefined" como local do registro.
+		if (!Number(createMovementDto.companieRegister)) {
+			createMovementDto.companieRegister = Number(employee.company)
+		}
 
 		// O app reenvia pontos offline. O mesmo ponto gera sempre o mesmo uuid, e a
 		// chave primária impede a duplicação, inclusive entre instâncias da API.
@@ -365,18 +375,19 @@ export class MovementsService {
 		this.logger.business(`Movement deleted successfully: ${uuid}`)
 	}
 
-	async getForRegistration(
+	private async getForRegistration(
 		registration: string,
-		companyId: any
-	): Promise<string> {
-		this.logger.debug(
-			`Getting PIS for registration: ${registration}, Company: ${companyId}`
-		)
-
-		const employee = await this.employeeService.findRegistration(
-			registration,
-			companyId
-		)
+		companyId: any,
+		pis: string
+	): Promise<Employee> {
+		const employee =
+			(await this.employeeService.findByRegistrationAndCompany(
+				registration,
+				companyId
+			)) ??
+			// Offline, o app envia a filial do tablet, e não a matriz em que a pessoa
+			// está cadastrada, ou nenhuma empresa. Matrícula e PIS a identificam.
+			(await this.employeeService.findByRegistrationAndPis(registration, pis))
 
 		if (!employee) {
 			this.logger.warn(
@@ -387,11 +398,7 @@ export class MovementsService {
 			)
 		}
 
-		this.logger.debug(
-			`PIS retrieved - Registration: ${registration}, PIS: ${employee.pis}`
-		)
-
-		return employee.pis
+		return employee
 	}
 
 	async verifyLastMovement(pis: string, now: string) {
