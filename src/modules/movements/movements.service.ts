@@ -5,11 +5,15 @@ import * as moment from 'moment-timezone'
 import { AwsS3Service } from 'src/aws-s3/aws-s3.service'
 import { EmployeesService } from 'src/modules/employees/employees.service'
 import { Repository } from 'typeorm'
+import { v5 as uuidv5 } from 'uuid'
 import { CustomLogger } from 'src/modules/common/logger/custom-logger.service'
 
 import { CreateMovementDto } from './dto/create-movement.dto'
 import { UpdateMovementDto } from './dto/update-movement.dto'
 import { Movement } from './entities/movement.entity'
+
+// Não alterar: mudaria o uuid de pontos já gravados e permitiria duplicá-los.
+const OFFLINE_MOVEMENT_NAMESPACE = '6f0c1c52-7d0b-4b8e-9a55-2f1f3f6f8a10'
 
 @Injectable()
 export class MovementsService {
@@ -114,19 +118,48 @@ export class MovementsService {
 		image: Express.Multer.File,
 		registration: string
 	): Promise<Movement> {
-		this.checkDirectory()
-
-		const path = this.saveImageDirectory(createMovementDto, image)
-
-		createMovementDto.image = path
 		createMovementDto.employeePis = await this.getForRegistration(
 			registration,
 			createMovementDto.company
 		)
 
-		const movement = this.movementRepository.create(createMovementDto)
+		// O app reenvia pontos offline. O mesmo ponto gera sempre o mesmo uuid, e a
+		// chave primária impede a duplicação, inclusive entre instâncias da API.
+		const uuid = uuidv5(
+			[
+				createMovementDto.employeePis,
+				createMovementDto.company,
+				createMovementDto.register
+			].join('|'),
+			OFFLINE_MOVEMENT_NAMESPACE
+		)
 
-		return await this.movementRepository.save(movement)
+		const existing = await this.movementRepository.findOneBy({ uuid })
+		if (existing) return existing
+
+		this.checkDirectory()
+		createMovementDto.image = this.saveImageDirectory(createMovementDto, image)
+
+		const movement = this.movementRepository.create({
+			...createMovementDto,
+			uuid
+		})
+
+		try {
+			// Sem listeners: o BeforeInsert da entidade trocaria o uuid por um aleatório.
+			await this.movementRepository
+				.createQueryBuilder()
+				.insert()
+				.values(movement)
+				.callListeners(false)
+				.execute()
+		} catch (error) {
+			if (error?.code !== 'ER_DUP_ENTRY') throw error
+
+			return await this.movementRepository.findOneByOrFail({ uuid })
+		}
+
+		return movement
 	}
 
 	async getTracks(

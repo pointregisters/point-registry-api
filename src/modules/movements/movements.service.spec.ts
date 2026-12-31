@@ -1,0 +1,107 @@
+import { NotFoundException } from '@nestjs/common'
+import * as fs from 'fs'
+
+import { MovementsService } from './movements.service'
+
+jest.mock('fs', () => ({
+	...jest.requireActual('fs'),
+	existsSync: jest.fn(() => true),
+	mkdirSync: jest.fn(),
+	writeFileSync: jest.fn()
+}))
+
+describe('MovementsService - offline movements', () => {
+	const image = { buffer: Buffer.from('photo') } as Express.Multer.File
+	const execute = jest.fn()
+	const callListeners = jest.fn()
+	const queryBuilder: any = {
+		insert: () => queryBuilder,
+		values: () => queryBuilder,
+		callListeners: (value: boolean) => {
+			callListeners(value)
+			return queryBuilder
+		},
+		execute
+	}
+	const repository = {
+		findOneBy: jest.fn(),
+		findOneByOrFail: jest.fn(),
+		create: jest.fn((data) => data),
+		createQueryBuilder: () => queryBuilder
+	}
+	const employees = { findRegistration: jest.fn() }
+	const logger = new Proxy({}, { get: () => () => undefined })
+	const service = new MovementsService(
+		repository as any,
+		{} as any,
+		employees as any,
+		logger as any
+	)
+
+	const send = (register = '2026-01-10 08:00:00', registration = '123') =>
+		service.createMovementToRegistration(
+			{ company: '1', region: 'America/Belem', register } as any,
+			image,
+			registration
+		)
+
+	beforeEach(() => {
+		jest.clearAllMocks()
+		execute.mockResolvedValue({})
+		repository.findOneBy.mockResolvedValue(null)
+		employees.findRegistration.mockImplementation(async (registration) => ({
+			pis: `pis-${registration}`
+		}))
+	})
+
+	it('generates the same uuid when the same movement is sent again', async () => {
+		const first = await send()
+		const second = await send()
+
+		expect(first.uuid).toBe('621210ac-0e7d-56ac-ab60-15be72a1b1ab')
+		expect(second.uuid).toBe(first.uuid)
+		expect(callListeners).toHaveBeenCalledWith(false)
+	})
+
+	it('generates another uuid for another time or employee', async () => {
+		const movements = [
+			await send(),
+			await send('2026-01-10 08:00:01'),
+			await send('2026-01-10 08:00:00', '456')
+		]
+
+		expect(new Set(movements.map(({ uuid }) => uuid)).size).toBe(3)
+	})
+
+	it('returns the stored movement without saving the photo again', async () => {
+		const stored = { uuid: 'stored' }
+		repository.findOneBy.mockResolvedValue(stored)
+
+		await expect(send()).resolves.toBe(stored)
+		expect(fs.writeFileSync).not.toHaveBeenCalled()
+		expect(execute).not.toHaveBeenCalled()
+	})
+
+	it('returns the stored movement when another request inserts it first', async () => {
+		const stored = { uuid: 'stored' }
+		execute.mockRejectedValue({ code: 'ER_DUP_ENTRY' })
+		repository.findOneByOrFail.mockResolvedValue(stored)
+
+		await expect(send()).resolves.toBe(stored)
+	})
+
+	it('propagates other database errors', async () => {
+		const error = { code: 'ER_LOCK_DEADLOCK' }
+		execute.mockRejectedValue(error)
+
+		await expect(send()).rejects.toBe(error)
+	})
+
+	it('does not save anything for an unknown registration', async () => {
+		employees.findRegistration.mockResolvedValue(null)
+
+		await expect(send()).rejects.toBeInstanceOf(NotFoundException)
+		expect(fs.writeFileSync).not.toHaveBeenCalled()
+		expect(execute).not.toHaveBeenCalled()
+	})
+})
