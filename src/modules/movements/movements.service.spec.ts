@@ -29,7 +29,10 @@ describe('MovementsService - offline movements', () => {
 		create: jest.fn((data) => data),
 		createQueryBuilder: () => queryBuilder
 	}
-	const employees = { findRegistration: jest.fn() }
+	const employees = {
+		findByRegistrationAndCompany: jest.fn(),
+		findByRegistrationAndPis: jest.fn()
+	}
 	const logger = new Proxy({}, { get: () => () => undefined })
 	const service = new MovementsService(
 		repository as any,
@@ -49,9 +52,10 @@ describe('MovementsService - offline movements', () => {
 		jest.clearAllMocks()
 		execute.mockResolvedValue({})
 		repository.findOneBy.mockResolvedValue(null)
-		employees.findRegistration.mockImplementation(async (registration) => ({
-			pis: `pis-${registration}`
-		}))
+		employees.findByRegistrationAndPis.mockResolvedValue(undefined)
+		employees.findByRegistrationAndCompany.mockImplementation(
+			async (registration) => ({ pis: `pis-${registration}`, company: 1 })
+		)
 	})
 
 	it('generates the same uuid when the same movement is sent again', async () => {
@@ -118,8 +122,44 @@ describe('MovementsService - offline movements', () => {
 		await expect(send()).rejects.toBe(error)
 	})
 
+	it.each([
+		['the branch of the tablet', '92', '92', '92'],
+		['no company', 'undefined', 'undefined', 90]
+	])(
+		'uses the company of the employee when the app sends %s',
+		async (_, company, companieRegister, expectedRegister) => {
+			employees.findByRegistrationAndCompany.mockResolvedValue(undefined)
+			employees.findByRegistrationAndPis.mockResolvedValue({
+				pis: 'pis-123',
+				company: 90
+			})
+
+			const movement = await service.createMovementToRegistration(
+				{
+					company,
+					companieRegister,
+					employeePis: 'pis-123',
+					region: 'America/Belem',
+					register: '2026-01-10 08:00:00'
+				} as any,
+				image,
+				'123'
+			)
+
+			expect(employees.findByRegistrationAndPis).toHaveBeenCalledWith(
+				'123',
+				'pis-123'
+			)
+			expect(movement).toMatchObject({
+				employeePis: 'pis-123',
+				company: 90,
+				companieRegister: expectedRegister
+			})
+		}
+	)
+
 	it('does not save anything for an unknown registration', async () => {
-		employees.findRegistration.mockResolvedValue(null)
+		employees.findByRegistrationAndCompany.mockResolvedValue(undefined)
 
 		await expect(send()).rejects.toBeInstanceOf(NotFoundException)
 		expect(fs.writeFileSync).not.toHaveBeenCalled()
